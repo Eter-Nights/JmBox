@@ -1,0 +1,75 @@
+[package]
+name = "jmbox"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "jmbox_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+specta-typescript = "0.0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+bytes = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread", "fs"] }
+reqwest = { version = "0.13", default-features = false, features = [
+  "rustls",
+  "cookies",
+  "gzip",
+  "brotli",
+  "form",
+  "query",
+  "json",
+] }
+# 自动重试中间件
+reqwest-middleware = { version = "0.5", features = ["query", "form"] }
+reqwest-retry = "0.9"
+# 随机选域名服务器（`random_range`）
+rand = "0.10"
+# 并发原语（`join_all`）
+futures-util = "0.3"
+md5 = "0.8"
+aes = "0.9"
+ecb = { version = "0.2", features = ["alloc"] }
+base64 = "0.23"
+rusqlite = { version = "0.43", features = ["bundled"] }
+# SQLite 单连接 + 独立线程
+tokio-rusqlite = "0.10"
+# 解码 jpeg/png/webp/gif
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+# 有损 WebP 编码
+webp = "0.3"
+# 按魔数判断图片 MIME
+infer = "0.22"
+
+# Android 上 reqwest 默认的 rustls-platform-verifier 需要 JVM 初始化，这里改用内置根证书。
+[target.'cfg(target_os = "android")'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+webpki-roots = "1"
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
