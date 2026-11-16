@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6f4fa" />
+    <title>JmBox</title>
+
+    <!-- 首帧主题：解析期就加 `.dark`，深色用户不会看到白闪。 -->
+    <script>
+      try {
+        var mode = JSON.parse(localStorage.getItem('jm.theme') || '"system"')
+        var dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        if (dark) document.documentElement.classList.add('dark')
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#121117' : '#f6f4fa')
+      } catch (e) {
+        /* 存储不可用时保持浅色默认，交给应用再纠正 */
+      }
+    </script>
+  </head>
+
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

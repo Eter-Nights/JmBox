@@ -1,0 +1,5 @@
+{
+  "default": "app-icon.png",
+  "bg_color": "#fef7ff",
+  "android_fg": "app-icon-fg.png"
+}
