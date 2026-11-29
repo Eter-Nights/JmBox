@@ -1,0 +1,259 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-bg: var(--jm-bg);
+  --color-surface: var(--jm-surface);
+  --color-surface-2: var(--jm-surface-2);
+  --color-fg: var(--jm-fg);
+  --color-muted: var(--jm-muted);
+  --color-line: var(--jm-line);
+  --color-primary: var(--jm-primary);
+  --color-primary-fg: var(--jm-primary-fg);
+  --color-danger: var(--jm-danger);
+  --font-sans: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  /* Android WebView 不回报 safe-area，兜一个最小值。 */
+  --jm-safe-top: max(env(safe-area-inset-top, 0px), 8px);
+  --jm-safe-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+  --jm-bg: #f6f4fa;
+  --jm-surface: #ffffff;
+  --jm-surface-2: #eae7f1;
+  --jm-fg: #1a1a1f;
+  --jm-muted: #6a6776;
+  --jm-line: #dedbe6;
+  --jm-primary: #6a4cf6;
+  --jm-primary-fg: #ffffff;
+  --jm-danger: #c62f2f;
+}
+
+.dark {
+  color-scheme: dark;
+  --jm-bg: #121117;
+  --jm-surface: #1c1b22;
+  --jm-surface-2: #272530;
+  --jm-fg: #e9e7ef;
+  --jm-muted: #9c99a9;
+  --jm-line: #302d3a;
+  --jm-primary: #b8a6ff;
+  --jm-primary-fg: #201a38;
+  --jm-danger: #ff8f85;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--jm-bg);
+    color: var(--jm-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+/* 前进：新页面从右侧推入，旧页面淡出。 */
+.page-forward-enter-active {
+  transition:
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 0.24s ease;
+}
+
+.page-forward-enter-from {
+  transform: translateX(16%);
+  opacity: 0;
+}
+
+.page-forward-leave-active {
+  transition: opacity 0.15s ease;
+}
+
+.page-forward-leave-to {
+  opacity: 0;
+}
+
+/* 返回：新页面直接就位（不渐入），旧页面右滑退出，盖在新页面之上。 */
+.page-back-leave-active {
+  z-index: 40;
+  transition:
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 0.24s ease;
+}
+
+.page-back-leave-to {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+/* 少量重复度高的控件样式，其余一律用原子类。 */
+@layer components {
+  .field {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.95rem;
+    color: var(--jm-fg);
+    background: var(--jm-bg);
+    border: 1px solid var(--jm-line);
+    border-radius: 0.75rem;
+    outline: none;
+  }
+
+  .field:focus {
+    border-color: var(--jm-primary);
+  }
+
+  .field::placeholder {
+    color: var(--jm-muted);
+  }
+
+  /* 圆点回显，避免被系统当成密码框。 */
+  .field-secret {
+    -webkit-text-security: disc;
+  }
+
+  /* 占位提示用伪元素，避免文本被系统当成 autofill label 后触发「密码保险箱」。 */
+  .field-hint-account::before,
+  .field-hint-password::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0.85rem;
+    display: flex;
+    align-items: center;
+    font-size: 0.875rem;
+    color: var(--jm-muted);
+    pointer-events: none;
+  }
+
+  .field-hint-account::before {
+    content: '账号';
+  }
+
+  .field-hint-password::before {
+    content: '密码';
+  }
+
+  .btn {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.6rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    border-radius: 0.75rem;
+    transition: opacity 0.15s ease;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+  }
+
+  .btn-primary {
+    color: var(--jm-primary-fg);
+    background: var(--jm-primary);
+  }
+
+  .btn-tint {
+    color: var(--jm-fg);
+    background: var(--jm-surface-2);
+  }
+
+  .btn-danger {
+    color: var(--jm-danger);
+    background: color-mix(in srgb, var(--jm-danger) 14%, transparent);
+  }
+
+  .chip {
+    padding: 0.3rem 0.75rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    border: 1px solid var(--jm-line);
+    border-radius: 999px;
+  }
+
+  /* 页头下的筛选/分区胶囊。 */
+  .chip-bar {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    padding: 0 1rem 0.5rem;
+    overflow-x: auto;
+  }
+
+  /* 分组小标题；间距由各页原子类控制。 */
+  .section-title {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--jm-muted);
+  }
+
+  /* 整行菜单项。 */
+  .menu-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.875rem 1rem;
+    font-size: 0.875rem;
+  }
+
+  /* 页头/页脚里的圆形图标按钮。 */
+  .icon-btn {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+  }
+
+  .icon-btn:hover {
+    background: var(--jm-surface-2);
+  }
+
+  /* 封面网格：窄屏至少 3 列，宽屏按 104px 最小宽度自动铺开。 */
+  .jm-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(104px, calc((100% - 1.5rem) / 3)), 1fr));
+  }
+
+  /* 转圈延迟出现，命中缓存时不闪。 */
+  .fade-in-delayed {
+    animation: jm-fade-in 0.2s ease 0.18s both;
+  }
+}
+
+@keyframes jm-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
