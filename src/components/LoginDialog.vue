@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 
 import Sheet from './Sheet.vue'
 import { errorMessage } from '../utils/response'
-import { savedUsername } from '../stores/settings'
+import { savedPassword, savedUsername } from '../stores/settings'
 import { loginVisible, signIn } from '../stores/session'
 
 const username = ref('')
@@ -14,7 +14,7 @@ const error = ref('')
 watch(loginVisible, (show) => {
   if (!show) return
   username.value = savedUsername.value
-  password.value = ''
+  password.value = savedPassword.value
   error.value = ''
 })
 

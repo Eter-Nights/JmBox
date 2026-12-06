@@ -8,7 +8,7 @@ import { commands } from '../bindings'
 import { useScrollRestore } from '../composables/useScrollRestore'
 import PageShell from '../components/PageShell.vue'
 import Sheet from '../components/Sheet.vue'
-import { apiHost, autoCheckin, imageHost, savedPassword, savedUsername } from '../stores/settings'
+import { apiHost, autoCheckin, autoLogin, imageHost, savedPassword, savedUsername } from '../stores/settings'
 import { signIn } from '../stores/session'
 import { themeMode, type ThemeMode } from '../stores/theme'
 import { toast, toastError } from '../stores/toast'
@@ -131,6 +131,20 @@ const hostGroups = computed(() => [
       <h2 class="section-title mt-5 mb-2">账户</h2>
       <div class="overflow-hidden rounded-2xl bg-surface">
         <label class="menu-row">
+          <span class="flex-1">
+            <span class="block">自动登录</span>
+            <span class="block text-xs text-muted">启动时用已保存的账号密码登录</span>
+          </span>
+          <SwitchRoot
+            v-model="autoLogin"
+            class="relative h-6 w-11 shrink-0 rounded-full transition-colors data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-2"
+          >
+            <SwitchThumb
+              class="absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-5"
+            />
+          </SwitchRoot>
+        </label>
+        <label class="menu-row border-t border-line">
           <span class="flex-1">
             <span class="block">自动签到</span>
             <span class="block text-xs text-muted">登录后启动应用时自动签到</span>

@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 
 import { commands } from '../bindings'
-import { apiHost, autoCheckin, imageHost, savedPassword, savedUsername } from '../stores/settings'
+import { apiHost, autoCheckin, autoLogin, imageHost, savedPassword, savedUsername } from '../stores/settings'
 import { signIn, user } from '../stores/session'
 import { isTauri } from '../utils/platform'
 
@@ -21,7 +21,7 @@ export async function boot(): Promise<void> {
   try {
     if (apiHost.value) await commands.domainSetApi(apiHost.value)
     if (imageHost.value) await commands.domainSetImage(imageHost.value)
-    if (savedUsername.value && savedPassword.value) {
+    if (autoLogin.value && savedUsername.value && savedPassword.value) {
       try {
         await signIn(savedUsername.value, savedPassword.value, false)
       } catch {
