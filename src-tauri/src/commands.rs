@@ -219,14 +219,14 @@ pub async fn history_remove(app: AppHandle, ids: Vec<u32>) -> CmdResult<()> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn progress_get(app: AppHandle, album_id: u32) -> CmdResult<Option<u32>> {
+pub async fn progress_get(app: AppHandle, album_id: u32) -> CmdResult<Option<(u32, u32)>> {
     state(&app).store.progress(album_id).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn progress_save(app: AppHandle, album_id: u32, chapter_id: u32) -> CmdResult<()> {
-    state(&app).store.save_progress(album_id, chapter_id).await
+pub async fn progress_save(app: AppHandle, album_id: u32, chapter_id: u32, page: u32) -> CmdResult<()> {
+    state(&app).store.save_progress(album_id, chapter_id, page).await
 }
 
 #[tauri::command]

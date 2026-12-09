@@ -60,6 +60,7 @@ impl Store {
                  CREATE TABLE IF NOT EXISTS progress (
                    album_id   INTEGER PRIMARY KEY,
                    chapter_id INTEGER NOT NULL,
+                   page       INTEGER NOT NULL DEFAULT 0,
                    updated_at INTEGER NOT NULL
                  );
 
@@ -67,7 +68,17 @@ impl Store {
                    keyword    TEXT    PRIMARY KEY,
                    created_at INTEGER NOT NULL
                  );",
-            )
+            )?;
+            // 旧版升级到最新版暂时保留，后续删除。
+            let has_page: bool = conn.query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('progress') WHERE name = 'page'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )? > 0;
+            if !has_page {
+                conn.execute("ALTER TABLE progress ADD COLUMN page INTEGER NOT NULL DEFAULT 0", [])?;
+            }
+            Ok(())
         })
         .await
         .map_err(db)?;
@@ -151,30 +162,31 @@ impl Store {
 
     // ---- 章节进度 ----
 
-    pub async fn progress(&self, album_id: u32) -> Result<Option<u32>, AppError> {
+    /// 返回 `(章节 id, 页码)`。
+    pub async fn progress(&self, album_id: u32) -> Result<Option<(u32, u32)>, AppError> {
         self.call(move |conn| {
             conn.query_row(
-                "SELECT chapter_id FROM progress WHERE album_id = ?1",
+                "SELECT chapter_id, page FROM progress WHERE album_id = ?1",
                 params![i64::from(album_id)],
-                |row| row.get::<_, i64>(0),
+                |row| Ok((row.get::<_, i64>(0)? as u32, row.get::<_, i64>(1)? as u32)),
             )
             .optional()
-            .map(|chapter| chapter.map(|id| id as u32))
         })
         .await
     }
 
-    pub async fn save_progress(&self, album_id: u32, chapter_id: u32) -> Result<(), AppError> {
+    pub async fn save_progress(&self, album_id: u32, chapter_id: u32, page: u32) -> Result<(), AppError> {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_secs() as i64);
         self.call(move |conn| {
             conn.execute(
-                "INSERT INTO progress (album_id, chapter_id, updated_at) VALUES (?1, ?2, ?3)
+                "INSERT INTO progress (album_id, chapter_id, page, updated_at) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(album_id) DO UPDATE SET
                    chapter_id = excluded.chapter_id,
+                   page       = excluded.page,
                    updated_at = excluded.updated_at",
-                params![i64::from(album_id), i64::from(chapter_id), now],
+                params![i64::from(album_id), i64::from(chapter_id), i64::from(page), now],
             )?;
             Ok(())
         })

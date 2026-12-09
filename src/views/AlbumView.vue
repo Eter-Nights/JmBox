@@ -31,6 +31,8 @@ const albumQuery = useQuery({
 const progressQuery = useQuery({
   queryKey: computed(() => ['progress', albumId.value]),
   queryFn: () => commands.progressGet(albumId.value),
+  // 阅读器会改写进度，每次进详情页都重新读。
+  staleTime: 0,
 })
 const shelfQuery = useQuery({
   queryKey: computed(() => ['bookshelf-contains', albumId.value]),
@@ -53,30 +55,31 @@ const tabs = computed<{ key: TabKey; label: string }[]>(() => [
   { key: 'comments', label: `评论 ${album.value?.commentTotal ?? 0}` },
 ])
 
-const resumeChapter = computed(() => {
+/** 上次读到的话与页码；该话已不存在时当作没有进度。 */
+const resume = computed(() => {
   const saved = progressQuery.data.value
-  if (saved === null || saved === undefined) return null
-  return chapters.value.some((chapter) => chapter.id === saved) ? saved : null
+  return saved && chapters.value.some((chapter) => chapter.id === saved[0]) ? saved : null
 })
 
 function patch(changes: Partial<AlbumDetail>): void {
   queryClient.setQueryData<AlbumDetail>(['album', albumId.value], (old) => (old ? { ...old, ...changes } : old))
 }
 
-function read(chapterId: number): void {
+/** 页码带在路由里，阅读器不必再查一次进度。 */
+function read(chapterId: number, page = 0): void {
   const info = album.value
   if (!info) return
   void commands
     .historyAdd({ id: info.id, name: info.name, author: info.author.join(' ') })
     .then(() => queryClient.invalidateQueries({ queryKey: ['history'] }))
     .catch(() => {})
-  void router.push(`/reader/${info.id}/${chapterId}`)
+  void router.push({ path: `/reader/${info.id}/${chapterId}`, query: { page } })
 }
 
 function startReading(): void {
-  const info = album.value
-  if (!info || chapters.value.length === 0) return
-  read(resumeChapter.value ?? chapters.value[0].id)
+  const saved = resume.value
+  const chapterId = saved?.[0] ?? chapters.value[0]?.id
+  if (chapterId) read(chapterId, saved?.[1])
 }
 
 // ---- 动作条 ----
@@ -290,7 +293,7 @@ async function postComment(): Promise<void> {
                 v-for="chapter in chapters"
                 :key="chapter.id"
                 class="truncate rounded-lg px-2 py-2.5 text-center text-sm"
-                :class="chapter.id === resumeChapter ? 'bg-primary text-primary-fg' : 'bg-surface-2 text-fg'"
+                :class="chapter.id === resume?.[0] ? 'bg-primary text-primary-fg' : 'bg-surface-2 text-fg'"
                 @click="read(chapter.id)"
               >
                 {{ chapter.name }}
@@ -307,7 +310,7 @@ async function postComment(): Promise<void> {
         >
           <Pencil v-if="tab === 'comments'" :size="18" />
           <Play v-else :size="18" />
-          {{ tab === 'comments' ? '发表评论' : resumeChapter ? '继续阅读' : '开始阅读' }}
+          {{ tab === 'comments' ? '发表评论' : resume ? '继续阅读' : '开始阅读' }}
         </button>
       </div>
     </AsyncState>

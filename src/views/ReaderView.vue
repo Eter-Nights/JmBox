@@ -58,6 +58,12 @@ const chapters = computed(() => chapter.value?.series ?? [])
 const chapterIndex = computed(() => chapters.value.findIndex((item) => item.id === chapterId.value))
 const pageCount = computed(() => images.value.length)
 
+// 页码由详情页带在路由里，不再查进度。
+let restorePage = Number(route.query.page)
+
+/** 恢复中的目标页；为 null 表示不再跟随对齐。 */
+const pendingPage = ref<number | null>(null)
+
 const { aspectOf, measure } = usePageSizes(chapter)
 
 // ---- 页面绑定与当前页 ----
@@ -77,6 +83,7 @@ const statuses = reactive(new Map<number, ImageStatus>())
 let observer: IntersectionObserver | null = null
 
 async function bindPages(): Promise<void> {
+  cancelRestore()
   await nextTick()
   const root = scroller.value
   pageEls.value = Array.from(root?.querySelectorAll<HTMLElement>('[data-page]') ?? [])
@@ -98,15 +105,40 @@ async function bindPages(): Promise<void> {
     { root, rootMargin: '-50% 0px -50% 0px', threshold: 0 },
   )
   for (const element of pageEls.value) observer.observe(element)
+
+  applyRestore()
+  saveProgress()
 }
 
 watch([chapterId, images], () => void bindPages(), { immediate: true })
 
-// 章节就绪即写进度。
-watch(chapter, (value) => {
+// ---- 进度 ----
+
+/** 页面就绪后跳到上次位置。 */
+function applyRestore(): void {
+  if (!restorePage || !pageCount.value) return
+  pendingPage.value = restorePage
+  jumpTo(restorePage)
+  restorePage = 0
+}
+
+/** 用户自己滚动或跳页后不再跟随对齐。 */
+function cancelRestore(): void {
+  pendingPage.value = null
+}
+
+useEventListener(window, 'wheel', cancelRestore, { passive: true })
+useEventListener(window, 'touchstart', cancelRestore, { passive: true })
+useEventListener(scroller, 'pointerdown', cancelRestore)
+
+/** 翻页即记，换话或首次进入也记一次。 */
+function saveProgress(): void {
+  const value = chapter.value
   if (!value) return
-  void commands.progressSave(albumId.value, value.id).catch(() => {})
-})
+  void commands.progressSave(albumId.value, value.id, current.value).catch(() => {})
+}
+
+watch(current, saveProgress)
 
 // ---- 图片 ----
 
@@ -163,6 +195,8 @@ function onImageLoad(index: number, event: Event): void {
   const image = event.target as HTMLImageElement
   statuses.set(index, { attempt: attemptOf(index), status: 'ready' })
   measure(index, image.naturalWidth, image.naturalHeight)
+  // 真实高度会改变其它页的偏移，恢复期间持续重新对齐。
+  if (pendingPage.value !== null) jumpTo(pendingPage.value)
 }
 
 // ---- 跳页与控制栏 ----
@@ -183,6 +217,7 @@ function jumpTo(index: number): void {
 }
 
 function onSeekInput(event: Event): void {
+  cancelRestore()
   const value = Number((event.target as HTMLInputElement).value)
   draft.value = Number.isFinite(value) ? value : null
 }
@@ -236,9 +271,11 @@ function goChapter(index: number): void {
 
 useEventListener(window, 'keydown', (event) => {
   if (event.key === 'ArrowRight') {
+    cancelRestore()
     jumpTo(current.value + 1)
     event.preventDefault()
   } else if (event.key === 'ArrowLeft') {
+    cancelRestore()
     jumpTo(current.value - 1)
     event.preventDefault()
   } else if (event.key === 'Escape') {
