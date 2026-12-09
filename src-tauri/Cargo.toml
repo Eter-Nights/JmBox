@@ -1,6 +1,6 @@
 [package]
 name = "jmbox"
-version = "0.2.0"
+version = "0.3.0"
 description = "Jmcomic 第三方客户端，Windows 与 Android 共用一套界面"
 authors = ["Eter-Nights"]
 edition = "2024"
