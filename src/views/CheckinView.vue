@@ -19,9 +19,9 @@ interface CalendarCell {
   today: boolean
 }
 
-function recordsOf(info: DailyInfo): Map<number, DailyRecord> {
+function recordsOf(info?: DailyInfo): Map<number, DailyRecord> {
   const map = new Map<number, DailyRecord>()
-  for (const week of info.record) {
+  for (const week of info?.record ?? []) {
     for (const record of week) {
       const day = Number(record.date.trim().split('-').pop())
       if (Number.isInteger(day) && day > 0) map.set(day, record)
@@ -32,8 +32,10 @@ function recordsOf(info: DailyInfo): Map<number, DailyRecord> {
 
 /** 当月日历：周一开头，补齐 42 格。 */
 function monthRows(now: Date, records: Map<number, DailyRecord>): CalendarCell[][] {
-  const leading = (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+  const year = now.getFullYear()
+  const month = now.getMonth()
+  const leading = (new Date(year, month, 1).getDay() + 6) % 7
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
   const cells: CalendarCell[] = []
   const blank = (): CalendarCell => ({ day: null, signed: false, today: false })
 
@@ -55,15 +57,10 @@ function monthRows(now: Date, records: Map<number, DailyRecord>): CalendarCell[]
 
 /** 连续签到天数：从今天或昨天向前回数。 */
 function currentStreak(now: Date, records: Map<number, DailyRecord>): number {
-  const signed = new Set<number>()
-  for (const [day, record] of records) {
-    if (record.signed === true) signed.add(day)
-  }
-  if (signed.size === 0) return 0
-
-  let cursor = signed.has(now.getDate()) ? now.getDate() : now.getDate() - 1
+  const signed = (day: number): boolean => records.get(day)?.signed === true
+  let cursor = signed(now.getDate()) ? now.getDate() : now.getDate() - 1
   let streak = 0
-  while (cursor >= 1 && signed.has(cursor)) {
+  while (cursor >= 1 && signed(cursor)) {
     streak += 1
     cursor -= 1
   }
@@ -106,14 +103,14 @@ const info = computed(() => dailyQuery.data.value)
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
 useScrollRestore({ base: '/daily', scroller, ready: () => !dailyQuery.isPending.value })
-const records = computed(() => (info.value ? recordsOf(info.value) : new Map()))
+const records = computed(() => recordsOf(info.value))
 const weeks = computed(() => monthRows(now.value, records.value))
 const streak = computed(() => currentStreak(now.value, records.value))
 const todaySigned = computed(() => records.value.get(now.value.getDate())?.signed === true)
-const progress = computed(() => (info.value ? cycleProgress(info.value.currentProgress) : 0))
+const progress = computed(() => cycleProgress(info.value?.currentProgress ?? ''))
 const title = computed(() => {
   const month = now.value.getMonth() + 1
-  const cleaned = info.value ? cleanEventName(info.value.eventName, month) : null
+  const cleaned = cleanEventName(info.value?.eventName ?? '', month)
   return cleaned ? `${month}月 · ${cleaned}` : `${month}月`
 })
 

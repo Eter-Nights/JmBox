@@ -106,21 +106,18 @@ async function bindPages(): Promise<void> {
   )
   for (const element of pageEls.value) observer.observe(element)
 
-  applyRestore()
+  // 页面就绪后跳到上次位置。
+  if (restorePage && pageCount.value) {
+    pendingPage.value = restorePage
+    jumpTo(restorePage)
+    restorePage = 0
+  }
   saveProgress()
 }
 
 watch([chapterId, images], () => void bindPages(), { immediate: true })
 
 // ---- 进度 ----
-
-/** 页面就绪后跳到上次位置。 */
-function applyRestore(): void {
-  if (!restorePage || !pageCount.value) return
-  pendingPage.value = restorePage
-  jumpTo(restorePage)
-  restorePage = 0
-}
 
 /** 用户自己滚动或跳页后不再跟随对齐。 */
 function cancelRestore(): void {
@@ -150,15 +147,11 @@ watch([current, chapter], () => {
   const value = chapter.value
   if (!value) return
 
-  const names: string[] = []
-  for (let offset = 1; offset <= PREFETCH_AHEAD; offset += 1) {
-    const name = value.images[current.value + offset]
-    if (name) names.push(name)
-  }
-  for (let offset = 1; offset <= PREFETCH_BEHIND; offset += 1) {
-    const name = value.images[current.value - offset]
-    if (name) names.push(name)
-  }
+  const index = current.value
+  const names = [
+    ...value.images.slice(index + 1, index + 1 + PREFETCH_AHEAD),
+    ...value.images.slice(Math.max(index - PREFETCH_BEHIND, 0), index),
+  ]
 
   const fresh = names.filter((name) => !prefetched.has(`${value.id}:${name}`))
   if (fresh.length === 0) return
@@ -170,8 +163,10 @@ watch([current, chapter], () => {
 })
 
 const attemptOf = (index: number): number => statuses.get(index)?.attempt ?? 0
-const isLoaded = (index: number): boolean => statuses.get(index)?.status === 'ready'
-const isFailed = (index: number): boolean => statuses.get(index)?.status === 'failed'
+const statusOf = (index: number): ImageStatus['status'] => statuses.get(index)?.status ?? 'loading'
+const setStatus = (index: number, status: ImageStatus['status'], attempt = attemptOf(index)): void => {
+  statuses.set(index, { attempt, status })
+}
 
 function srcOf(index: number, name: string): string {
   const path = `photo/${chapter.value?.scrambleId ?? 0}/${chapter.value?.id ?? 0}/${name}`
@@ -180,20 +175,13 @@ function srcOf(index: number, name: string): string {
 
 function onImageError(index: number): void {
   const attempt = attemptOf(index)
-  if (attempt >= 2) {
-    statuses.set(index, { attempt, status: 'failed' })
-    return
-  }
-  setTimeout(() => statuses.set(index, { attempt: attempt + 1, status: 'loading' }), 500)
-}
-
-function retryPage(index: number): void {
-  statuses.set(index, { attempt: 0, status: 'loading' })
+  if (attempt >= 2) setStatus(index, 'failed')
+  else setTimeout(() => setStatus(index, 'loading', attempt + 1), 500)
 }
 
 function onImageLoad(index: number, event: Event): void {
   const image = event.target as HTMLImageElement
-  statuses.set(index, { attempt: attemptOf(index), status: 'ready' })
+  setStatus(index, 'ready')
   measure(index, image.naturalWidth, image.naturalHeight)
   // 真实高度会改变其它页的偏移，恢复期间持续重新对齐。
   if (pendingPage.value !== null) jumpTo(pendingPage.value)
@@ -216,16 +204,15 @@ function jumpTo(index: number): void {
   current.value = index
 }
 
-function onSeekInput(event: Event): void {
-  cancelRestore()
+function onSeek(event: Event): void {
   const value = Number((event.target as HTMLInputElement).value)
-  draft.value = Number.isFinite(value) ? value : null
-}
-
-function onSeekCommit(event: Event): void {
-  const value = Number((event.target as HTMLInputElement).value)
-  draft.value = null
-  if (Number.isFinite(value)) jumpTo(value)
+  if (event.type === 'change') {
+    draft.value = null
+    if (Number.isFinite(value)) jumpTo(value)
+  } else {
+    cancelRestore()
+    draft.value = Number.isFinite(value) ? value : null
+  }
 }
 
 function onTap(event: MouseEvent): void {
@@ -320,7 +307,7 @@ onBeforeUnmount(() => {
             :style="{ aspectRatio: String(1 / aspectOf(index)) }"
           >
             <img
-              v-if="!isFailed(index)"
+              v-if="statusOf(index) !== 'failed'"
               :src="srcOf(index, name)"
               :alt="`第 ${index + 1} 页`"
               loading="lazy"
@@ -330,7 +317,7 @@ onBeforeUnmount(() => {
               @error="onImageError(index)"
             />
             <div
-              v-if="!isLoaded(index) && !isFailed(index) && Math.abs(index - current) <= 2"
+              v-if="statusOf(index) === 'loading' && Math.abs(index - current) <= 2"
               class="pointer-events-none absolute inset-0 grid place-items-center"
             >
               <div class="fade-in-delayed">
@@ -338,9 +325,9 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <button
-              v-else-if="isFailed(index)"
+              v-else-if="statusOf(index) === 'failed'"
               class="absolute inset-0 grid place-items-center text-xs text-white/70"
-              @click.stop="retryPage(index)"
+              @click.stop="setStatus(index, 'loading', 0)"
             >
               第 {{ index + 1 }} 页加载失败，点击重试
             </button>
@@ -387,8 +374,8 @@ onBeforeUnmount(() => {
           min="0"
           :max="pageCount - 1"
           :value="displayPage"
-          @input="onSeekInput"
-          @change="onSeekCommit"
+          @input="onSeek"
+          @change="onSeek"
         />
 
         <div class="grid grid-cols-3 items-center">
