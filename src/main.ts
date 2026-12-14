@@ -6,7 +6,7 @@ import './assets/main.css'
 import App from './App.vue'
 import { boot } from './composables/useBoot'
 import { router } from './router'
-import { initTheme } from './stores/theme'
+import { initTheme } from './stores/settings'
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -8,9 +8,17 @@ import { commands } from '../bindings'
 import { useScrollRestore } from '../composables/useScrollRestore'
 import PageShell from '../components/PageShell.vue'
 import Sheet from '../components/Sheet.vue'
-import { apiHost, autoCheckin, autoLogin, imageHost, savedPassword, savedUsername } from '../stores/settings'
+import {
+  apiHost,
+  autoCheckin,
+  autoLogin,
+  imageHost,
+  savedPassword,
+  savedUsername,
+  themeMode,
+  type ThemeMode,
+} from '../stores/settings'
 import { signIn } from '../stores/session'
-import { themeMode, type ThemeMode } from '../stores/theme'
 import { toast, toastError } from '../stores/toast'
 import { formatBytes } from '../utils/format'
 
@@ -54,6 +62,11 @@ async function clearCache(): Promise<void> {
 
 type HostKind = 'api' | 'image'
 
+const setHost: Record<HostKind, (host: string) => Promise<void>> = {
+  api: commands.domainSetApi,
+  image: commands.domainSetImage,
+}
+
 const hostsOpen = ref(false)
 const loadingHosts = ref(false)
 const hosts = ref<Record<HostKind, string[]>>({ api: [], image: [] })
@@ -78,8 +91,7 @@ async function choose(kind: HostKind, host: string): Promise<void> {
   if (host === stored.value) return
 
   try {
-    if (kind === 'api') await commands.domainSetApi(host)
-    else await commands.domainSetImage(host)
+    await setHost[kind](host)
     stored.value = host
 
     // 换线后旧会话失效，有凭据则重新登录。
