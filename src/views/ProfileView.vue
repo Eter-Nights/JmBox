@@ -4,31 +4,20 @@ import { useRouter } from 'vue-router'
 import { ChevronRight, Heart, History, Info, LogOut, Settings, SquareCheckBig } from '@lucide/vue'
 
 import { ensureLoggedIn, loginVisible, signOut, user } from '../stores/session'
-import { toastError } from '../stores/toast'
 import PageShell from '../components/PageShell.vue'
 import Sheet from '../components/Sheet.vue'
 
 const router = useRouter()
 const logoutOpen = ref(false)
 
-function ratio(value: number, total: number): number {
-  return total > 0 ? Math.min(value / total, 1) * 100 : 0
-}
-
 const stats = computed(() => {
   const me = user.value
-  return [
-    {
-      label: '等级经验',
-      text: me ? `${me.exp}/${me.nextLevelExp}` : '-',
-      percent: ratio(me?.exp ?? 0, me?.nextLevelExp ?? 0),
-    },
-    {
-      label: '收藏容量',
-      text: me ? `${me.albumFavorites}/${me.albumFavoritesMax}` : '-',
-      percent: ratio(me?.albumFavorites ?? 0, me?.albumFavoritesMax ?? 0),
-    },
-  ]
+  const stat = (label: string, value?: number, total?: number) => ({
+    label,
+    text: me ? `${value ?? '-'}/${total ?? '-'}` : '-',
+    percent: total && total > 0 ? Math.min((value ?? 0) / total, 1) * 100 : 0,
+  })
+  return [stat('等级经验', me?.exp, me?.nextLevelExp), stat('收藏容量', me?.albumFavorites, me?.albumFavoritesMax)]
 })
 
 async function open(path: string, needLogin = false): Promise<void> {
@@ -36,13 +25,9 @@ async function open(path: string, needLogin = false): Promise<void> {
   await router.push(path)
 }
 
-async function confirmSignOut(): Promise<void> {
+function confirmSignOut(): void {
   logoutOpen.value = false
-  try {
-    await signOut()
-  } catch (error) {
-    toastError(error)
-  }
+  void signOut()
 }
 </script>
 

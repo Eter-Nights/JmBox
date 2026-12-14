@@ -53,13 +53,8 @@ function clearDraft(): void {
   field.value?.focus()
 }
 
-async function removeKeyword(value: string): Promise<void> {
-  await commands.searchHistoryRemove(value)
-  await refreshHistory()
-}
-
-async function clearHistory(): Promise<void> {
-  await commands.searchHistoryClear()
+async function updateHistory(action: () => Promise<unknown>): Promise<void> {
+  await action()
   await refreshHistory()
 }
 
@@ -122,14 +117,17 @@ const list = useInfinitePage(
           <span class="section-title">搜索历史</span>
           <button
             class="grid size-9 place-items-center rounded-full text-muted hover:bg-surface-2"
-            @click="clearHistory"
+            @click="updateHistory(() => commands.searchHistoryClear())"
           >
             <Trash2 :size="18" />
           </button>
         </div>
         <div v-for="item in history" :key="item" class="flex items-center gap-1">
           <button class="min-w-0 flex-1 truncate py-3 text-left text-sm" @click="submit(item)">{{ item }}</button>
-          <button class="grid size-9 shrink-0 place-items-center rounded-full text-muted" @click="removeKeyword(item)">
+          <button
+            class="grid size-9 shrink-0 place-items-center rounded-full text-muted"
+            @click="updateHistory(() => commands.searchHistoryRemove(item))"
+          >
             <X :size="16" />
           </button>
         </div>

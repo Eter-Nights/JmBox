@@ -65,12 +65,15 @@ function patch(changes: Partial<AlbumDetail>): void {
   queryClient.setQueryData<AlbumDetail>(['album', albumId.value], (old) => (old ? { ...old, ...changes } : old))
 }
 
+/** 历史与书架共用的条目摘要。 */
+const briefOf = (info: AlbumDetail) => ({ id: info.id, name: info.name, author: info.author.join(' ') })
+
 /** 页码带在路由里，阅读器不必再查一次进度。 */
 function read(chapterId: number, page = 0): void {
   const info = album.value
   if (!info) return
   void commands
-    .historyAdd({ id: info.id, name: info.name, author: info.author.join(' ') })
+    .historyAdd(briefOf(info))
     .then(() => queryClient.invalidateQueries({ queryKey: ['history'] }))
     .catch(() => {})
   void router.push({ path: `/reader/${info.id}/${chapterId}`, query: { page } })
@@ -128,7 +131,7 @@ function toggleShelf(): Promise<void> {
   return run(
     'shelf',
     async () => {
-      if (next) await commands.bookshelfAdd({ id: info.id, name: info.name, author: info.author.join(' ') })
+      if (next) await commands.bookshelfAdd(briefOf(info))
       else await commands.bookshelfRemove([info.id])
       queryClient.setQueryData(['bookshelf-contains', info.id], next)
       await queryClient.invalidateQueries({ queryKey: ['bookshelf'] })

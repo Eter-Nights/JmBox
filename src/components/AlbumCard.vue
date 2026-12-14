@@ -11,13 +11,12 @@ const emit = defineEmits<{ click: [] }>()
 
 const router = useRouter()
 const attempt = ref(0)
-const broken = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 
 function onError(): void {
   if (attempt.value >= 2) {
-    broken.value = true
+    attempt.value = 3
     return
   }
   timer = setTimeout(() => (attempt.value += 1), 600)
@@ -36,7 +35,7 @@ function open(): void {
   <button class="flex w-full flex-col text-left" type="button" @click="open">
     <span class="flex aspect-3/4 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-muted">
       <img
-        v-if="!broken"
+        v-if="attempt < 3"
         :src="imageUrl(`cover/${album.id}`, attempt)"
         alt=""
         loading="lazy"

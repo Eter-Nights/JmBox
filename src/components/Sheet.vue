@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, type ComponentPublicInstance } from 'vue'
-import { useElementSize } from '@vueuse/core'
+import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
+import { useElementSize, useEventListener } from '@vueuse/core'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 
 const open = defineModel<boolean>({ required: true })
@@ -48,23 +48,16 @@ const centerTop = computed(() => {
   return Math.max(minCenter, Math.min(anchor, maxCenter))
 })
 
-onMounted(() => {
-  const update = () => {
-    const viewport = window.visualViewport
-    viewTop.value = viewport?.offsetTop ?? 0
-    viewHeight.value = viewport?.height ?? window.innerHeight
-    lift.value = Math.max(0, window.innerHeight - viewHeight.value - viewTop.value)
-  }
-  update()
-  window.visualViewport?.addEventListener('resize', update)
-  window.visualViewport?.addEventListener('scroll', update)
-  window.addEventListener('resize', update)
-  onBeforeUnmount(() => {
-    window.visualViewport?.removeEventListener('resize', update)
-    window.visualViewport?.removeEventListener('scroll', update)
-    window.removeEventListener('resize', update)
-  })
-})
+function updateViewport(): void {
+  const viewport = window.visualViewport
+  viewTop.value = viewport?.offsetTop ?? 0
+  viewHeight.value = viewport?.height ?? window.innerHeight
+  lift.value = Math.max(0, window.innerHeight - viewHeight.value - viewTop.value)
+}
+updateViewport()
+useEventListener(window, 'resize', updateViewport)
+useEventListener(() => window.visualViewport, 'resize', updateViewport)
+useEventListener(() => window.visualViewport, 'scroll', updateViewport)
 </script>
 
 <template>
