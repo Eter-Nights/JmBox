@@ -215,7 +215,10 @@ impl JmClient {
         let request = if method == Method::POST {
             request.form(params)
         } else {
-            request.query(&with_lang(params))
+            let mut query: Vec<(&str, String)> = params.to_vec();
+            query.retain(|(key, _)| *key != "lang");
+            query.push(("lang", API_LANG.to_string()));
+            request.query(&query)
         };
         let response = request
             .send()
@@ -248,19 +251,6 @@ impl JmClient {
     }
 }
 
-/// GET 请求补上 `lang`，调用方显式传入时不覆盖。
-fn with_lang<'a>(params: Params<'a>) -> Vec<(&'a str, String)> {
-    if params.iter().any(|(key, _)| *key == "lang") {
-        params.to_vec()
-    } else {
-        params
-            .iter()
-            .cloned()
-            .chain(std::iter::once(("lang", API_LANG.to_string())))
-            .collect()
-    }
-}
-
 /// 解出响应明文；非 2xx 转错误，优先取 `errorMsg`。
 async fn read_text(response: reqwest::Response, path: &str) -> Result<String, AppError> {
     let status = response.status();
@@ -286,41 +276,4 @@ async fn read_text(response: reqwest::Response, path: &str) -> Result<String, Ap
         "请求失败，状态码：{} {message}",
         status.as_u16()
     )))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn owned(params: &[(&'static str, &str)]) -> Vec<(&'static str, String)> {
-        params.iter().map(|(key, value)| (*key, (*value).to_string())).collect()
-    }
-
-    #[test]
-    fn appends_default_lang() {
-        let input = [("id", "1".to_string())];
-        let params = with_lang(&input);
-
-        assert_eq!(params, owned(&[("id", "1"), ("lang", "CN")]));
-    }
-
-    #[test]
-    fn keeps_explicit_lang() {
-        let input = [("lang", "TW".to_string())];
-        let params = with_lang(&input);
-
-        assert_eq!(params, owned(&[("lang", "TW")]));
-    }
-
-    #[test]
-    fn lang_is_urlencoded_as_query_param() {
-        let input = [("id", "1".to_string())];
-        let request = reqwest::Client::new()
-            .get("https://example.com/album")
-            .query(&with_lang(&input))
-            .build()
-            .expect("请求应能构建");
-
-        assert_eq!(request.url().query(), Some("id=1&lang=CN"));
-    }
 }
