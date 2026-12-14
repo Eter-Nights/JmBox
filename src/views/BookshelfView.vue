@@ -1,48 +1,29 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useTemplateRef, watch } from 'vue'
 import { ListChecks, Trash2, X } from '@lucide/vue'
 
 import { commands } from '../bindings'
-import { useAlbumSelection } from '../composables/useAlbumSelection'
+import { useAlbumCollection } from '../composables/useAlbumCollection'
 import { useScrollRestore } from '../composables/useScrollRestore'
 import { activeTab } from '../composables/useTabs'
-import { toast, toastError } from '../stores/toast'
-import AlbumCard from '../components/AlbumCard.vue'
 import AsyncState from '../components/AsyncState.vue'
 import PageShell from '../components/PageShell.vue'
+import SelectableAlbumGrid from '../components/SelectableAlbumGrid.vue'
 
-const queryClient = useQueryClient()
-const query = useQuery({
-  queryKey: ['bookshelf'],
-  queryFn: () => commands.bookshelfList(),
+const { query, items, selection, selecting, selected, count, removeSelected } = useAlbumCollection({
+  key: 'bookshelf',
+  fetch: () => commands.bookshelfList(),
+  remove: (ids) => commands.bookshelfRemove(ids),
+  removed: (count) => `已移出 ${count} 部作品`,
 })
-const items = computed(() => query.data.value ?? [])
 
 // 切走 Tab 会重建，位置需自己还原。
 const scroller = useTemplateRef<HTMLElement>('scroller')
 useScrollRestore({ base: '/bookshelf', scroller, ready: () => !query.isPending.value })
 
-const selection = useAlbumSelection()
-const { selecting, selected, count } = selection
-
 watch(activeTab, () => {
   if (selecting.value) selection.clear()
 })
-
-async function removeSelected(): Promise<void> {
-  const ids = [...selected.value]
-  if (ids.length === 0) return
-  try {
-    await commands.bookshelfRemove(ids)
-    await queryClient.invalidateQueries({ queryKey: ['bookshelf'] })
-    toast(`已移出 ${ids.length} 部作品`, 'success')
-  } catch (error) {
-    toastError(error)
-  } finally {
-    selection.clear()
-  }
-}
 </script>
 
 <template>
@@ -70,25 +51,7 @@ async function removeSelected(): Promise<void> {
       </p>
 
       <div v-else ref="scroller" class="flex-1 overflow-y-auto overscroll-contain p-4">
-        <div class="jm-grid">
-          <div
-            v-for="album in items"
-            :key="album.id"
-            class="relative"
-            @pointerdown="selection.pressStart(album.id)"
-            @pointerup="selection.pressEnd"
-            @pointerleave="selection.pressEnd"
-            @pointermove="selection.pressEnd"
-            @contextmenu.prevent="selection.selectOnContext(album.id)"
-          >
-            <AlbumCard :album="album" :navigate="!selecting" @click="selection.onCardClick(album.id)" />
-            <span
-              v-if="selecting"
-              class="absolute top-1.5 right-1.5 size-5 rounded-full border-2"
-              :class="selected.has(album.id) ? 'border-primary bg-primary' : 'border-white bg-black/30'"
-            />
-          </div>
-        </div>
+        <SelectableAlbumGrid :items="items" :selecting="selecting" :selected="selected" :selection="selection" />
       </div>
     </AsyncState>
   </PageShell>

@@ -1,43 +1,24 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { useTemplateRef } from 'vue'
 import { ListChecks, Trash2, X } from '@lucide/vue'
 
 import { commands } from '../bindings'
-import { useAlbumSelection } from '../composables/useAlbumSelection'
+import { useAlbumCollection } from '../composables/useAlbumCollection'
 import { useScrollRestore } from '../composables/useScrollRestore'
-import { toast, toastError } from '../stores/toast'
-import AlbumCard from '../components/AlbumCard.vue'
 import AsyncState from '../components/AsyncState.vue'
 import PageShell from '../components/PageShell.vue'
+import SelectableAlbumGrid from '../components/SelectableAlbumGrid.vue'
 
-const queryClient = useQueryClient()
-const query = useQuery({
-  queryKey: ['history'],
-  queryFn: () => commands.historyList(),
+const { query, items, selection, selecting, selected, count, removeSelected } = useAlbumCollection({
+  key: 'history',
+  fetch: () => commands.historyList(),
+  remove: (ids) => commands.historyRemove(ids),
+  removed: (count) => `已删除 ${count} 条记录`,
 })
-const items = computed(() => query.data.value ?? [])
 
 // 返回后重建，位置需自己还原。
 const scroller = useTemplateRef<HTMLElement>('scroller')
 useScrollRestore({ base: '/history', scroller, ready: () => !query.isPending.value })
-
-const selection = useAlbumSelection()
-const { selecting, selected, count } = selection
-
-async function removeSelected(): Promise<void> {
-  const ids = [...selected.value]
-  if (ids.length === 0) return
-  try {
-    await commands.historyRemove(ids)
-    await queryClient.invalidateQueries({ queryKey: ['history'] })
-    toast(`已删除 ${ids.length} 条记录`, 'success')
-  } catch (error) {
-    toastError(error)
-  } finally {
-    selection.clear()
-  }
-}
 </script>
 
 <template>
@@ -65,25 +46,7 @@ async function removeSelected(): Promise<void> {
       </p>
 
       <div v-else ref="scroller" class="flex-1 overflow-y-auto overscroll-contain p-4">
-        <div class="jm-grid">
-          <div
-            v-for="album in items"
-            :key="album.id"
-            class="relative"
-            @pointerdown="selection.pressStart(album.id)"
-            @pointerup="selection.pressEnd"
-            @pointerleave="selection.pressEnd"
-            @pointermove="selection.pressEnd"
-            @contextmenu.prevent="selection.selectOnContext(album.id)"
-          >
-            <AlbumCard :album="album" :navigate="!selecting" @click="selection.onCardClick(album.id)" />
-            <span
-              v-if="selecting"
-              class="absolute top-1.5 right-1.5 size-5 rounded-full border-2"
-              :class="selected.has(album.id) ? 'border-primary bg-primary' : 'border-white bg-black/30'"
-            />
-          </div>
-        </div>
+        <SelectableAlbumGrid :items="items" :selecting="selecting" :selected="selected" :selection="selection" />
       </div>
     </AsyncState>
   </PageShell>
