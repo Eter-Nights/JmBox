@@ -63,6 +63,7 @@ let restorePage = Number(route.query.page)
 
 /** 恢复中的目标页；为 null 表示不再跟随对齐。 */
 const pendingPage = ref<number | null>(null)
+let landOnLast = false
 
 const { aspectOf, measure } = usePageSizes(chapter)
 
@@ -107,7 +108,12 @@ async function bindPages(): Promise<void> {
   for (const element of pageEls.value) observer.observe(element)
 
   // 页面就绪后跳到上次位置。
-  if (restorePage && pageCount.value) {
+  if (landOnLast && pageCount.value) {
+    const last = pageCount.value - 1
+    pendingPage.value = last
+    jumpTo(last)
+    landOnLast = false
+  } else if (restorePage && pageCount.value) {
     pendingPage.value = restorePage
     jumpTo(restorePage)
     restorePage = 0
@@ -249,9 +255,10 @@ watch(catalog, async (open) => {
   box.scrollTop += itemRect.top - boxRect.top - (box.clientHeight - itemRect.height) / 2
 })
 
-function goChapter(index: number): void {
+function goChapter(index: number, last = false): void {
   const target = chapters.value[index]
   if (!target) return
+  landOnLast = last
   catalog.value = false
   void router.replace(`/reader/${albumId.value}/${target.id}`)
 }
@@ -299,6 +306,15 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <div class="mx-auto w-full max-w-3xl">
+          <button
+            v-if="chapterIndex > 0"
+            class="flex w-full items-center justify-center gap-1 py-4 text-sm text-white/50"
+            :style="{ paddingTop: 'calc(16px + var(--jm-safe-top))' }"
+            @click.stop="goChapter(chapterIndex - 1, true)"
+          >
+            <ChevronLeft :size="16" />
+            上一话
+          </button>
           <div
             v-for="(name, index) in images"
             :key="name"
@@ -332,6 +348,15 @@ onBeforeUnmount(() => {
               第 {{ index + 1 }} 页加载失败，点击重试
             </button>
           </div>
+          <button
+            v-if="chapterIndex >= 0 && chapterIndex < chapters.length - 1"
+            class="flex w-full items-center justify-center gap-1 py-4 text-sm text-white/50"
+            :style="{ paddingBottom: 'calc(16px + var(--jm-safe-bottom))' }"
+            @click.stop="goChapter(chapterIndex + 1)"
+          >
+            下一话
+            <ChevronRight :size="16" />
+          </button>
         </div>
       </template>
     </div>
@@ -404,6 +429,14 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </footer>
+    </div>
+
+    <div
+      v-if="!controls && pageCount > 0"
+      class="pointer-events-none absolute right-3 rounded-md bg-black/60 px-2.5 py-1 text-xs tabular-nums text-white/90"
+      :style="{ bottom: 'calc(12px + var(--jm-safe-bottom))' }"
+    >
+      {{ current + 1 }} / {{ pageCount }}
     </div>
 
     <Sheet v-model="catalog" title="选择章节">
