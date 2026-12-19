@@ -2,19 +2,20 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/**  候选 API 域名；拉取失败只返回内置列表。 */
+	/** 候选 API 域名；拉取失败只返回内置列表。 */
 	domainsGetApi: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("domains_get_api", undefined, options),
-	/**  候选图片域名；推荐项在前，拉取失败只返回内置列表。 */
+	/** 候选图片域名；推荐项在前，拉取失败只返回内置列表。 */
 	domainsGetImage: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("domains_get_image", undefined, options),
 	domainSetApi: (host: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("domain_set_api", { host }, options),
 	domainSetImage: (host: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("domain_set_image", { host }, options),
 	albumGet: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<AlbumDetail>("album_get", { id }, options),
-	/**  章节详情（含分块还原所需的 `scrambleId`）。 */
+	/** 章节详情（含分块还原所需的 `scrambleId`）。 */
 	chapterGet: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<Chapter>("chapter_get", { id }, options),
-	/**  预取章节图到磁盘缓存，返回落盘页数。 */
+	/** 预取章节图到磁盘缓存，返回落盘页数。 */
 	photoPrefetch: (scrambleId: number, chapterId: number, names: string[], options?: InvokeOptions) => __TAURI_INVOKE<number>("photo_prefetch", { scrambleId, chapterId, names }, options),
 	search: (keyword: string, page: number, sort: SearchSort, options?: InvokeOptions) => __TAURI_INVOKE<SearchInfo>("search", { keyword, page, sort }, options),
 	promoteGet: (options?: InvokeOptions) => __TAURI_INVOKE<PromoteSection[]>("promote_get", undefined, options),
@@ -46,12 +47,48 @@ export const commands = {
 	searchHistoryAdd: (keyword: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("search_history_add", { keyword }, options),
 	searchHistoryRemove: (keyword: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("search_history_remove", { keyword }, options),
 	searchHistoryClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("search_history_clear", undefined, options),
-	/**  缓存占用字节数；`f64` 是为了 specta。 */
+	/** 缓存占用字节数；`f64` 是为了 specta。 */
 	imageCacheSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("image_cache_size", undefined, options),
-	/**  清空缓存目录；目录不存在也算成功。 */
+	/** 清空缓存目录；目录不存在也算成功。 */
 	imageCacheClear: (options?: InvokeOptions) => __TAURI_INVOKE<null>("image_cache_clear", undefined, options),
-	/**  检查更新；无新版返回 `None`。 */
+	/** 检查更新；无新版返回 `None`。 */
 	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo | null>("update_check", undefined, options),
+};
+
+/** Built-in Tauri events */
+export const tauriEvents = {
+	/** A window was resized. Payload: the new inner size, in physical pixels. */
+	windowResized: makeEvent<{ width: number; height: number }>("tauri://resize"),
+	/** A window moved. Payload: the new outer position, in physical pixels. */
+	windowMoved: makeEvent<{ x: number; y: number }>("tauri://move"),
+	/** The user requested that a window close. */
+	windowCloseRequested: makeEvent<null>("tauri://close-requested"),
+	/** A window was destroyed. */
+	windowDestroyed: makeEvent<null>("tauri://destroyed"),
+	/** A window gained focus. */
+	windowFocus: makeEvent<null>("tauri://focus"),
+	/** A window lost focus. */
+	windowBlur: makeEvent<null>("tauri://blur"),
+	/** The scale factor of the monitor a window is on changed. Payload: the new scale factor and inner size, in physical pixels. */
+	windowScaleFactorChanged: makeEvent<{ scaleFactor: number; size: { width: number; height: number } }>("tauri://scale-change"),
+	/** The system or window theme changed. */
+	windowThemeChanged: makeEvent<"light" | "dark">("tauri://theme-changed"),
+	/** A window was created. */
+	windowCreated: makeEvent<{ label: string }>("tauri://window-created"),
+	/** A window's event loop was suspended. Mobile only. */
+	windowSuspended: makeEvent<null>("tauri://suspended"),
+	/** A window's event loop was resumed. Mobile only. */
+	windowResumed: makeEvent<null>("tauri://resumed"),
+	/** A webview was created. */
+	webviewCreated: makeEvent<{ label: string }>("tauri://webview-created"),
+	/** The user dragged files onto a window. Payload: the dragged paths and the pointer position. */
+	dragEnter: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-enter"),
+	/** The user is moving dragged files over a window. Payload: the pointer position. */
+	dragOver: makeEvent<{ position: { x: number; y: number } }>("tauri://drag-over"),
+	/** The user dropped files onto a window. Payload: the dropped paths and the pointer position. */
+	dragDrop: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop"),
+	/** The drag operation left a window or was cancelled. */
+	dragLeave: makeEvent<null>("tauri://drag-leave"),
 };
 
 /* Types */
@@ -156,7 +193,7 @@ export type DailyRecord = {
 	/**  当月第几天，形如 `"01"`。 */
 	date: string,
 	/**  当日是否已签到；未来日期为 `null`。 */
-	signed: boolean | null,
+	signed?: boolean | null,
 	bonus: boolean,
 };
 
@@ -183,7 +220,7 @@ export type FavoriteSort = "favoriteTime" | "updateTime";
 export type FavoriteToggleResp = {
 	status: string,
 	msg: string,
-	action: ToggleType | null,
+	action?: ToggleType | null,
 };
 
 /**  点赞响应（不可取消）。 */
@@ -213,7 +250,7 @@ export type SearchInfo = {
 	total: number,
 	content: AlbumBrief[],
 	/**  按 JM 号搜索时返回的专辑 id。 */
-	redirectAid: number | null,
+	redirectAid?: number | null,
 };
 
 /**  搜索排序；[`SearchSort::code`] 是上游参数值。 */
@@ -264,3 +301,29 @@ export type WeekType = {
 	id: string,
 	title: string,
 };
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}

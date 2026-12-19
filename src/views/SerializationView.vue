@@ -31,7 +31,7 @@ const date = computed<string>({
 })
 
 const kind = usePageState({
-  kind: choice(
+  kind: choice<string>(
     'all',
     KINDS.map((item) => item.value),
   ),

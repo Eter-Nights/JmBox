@@ -21,5 +21,11 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
+  "contentMappers": [
+    {
+      "package": "@vue/content-mapper",
+      "include": ["src/**/*"]
+    }
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

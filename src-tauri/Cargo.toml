@@ -20,9 +20,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
-tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
-specta = { version = "=2.0.0-rc.28", features = ["derive"] }
-specta-typescript = "0.0.15"
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+specta-typescript = "0.0.16"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
@@ -50,9 +50,9 @@ md5 = "0.8"
 aes = "0.9"
 ecb = { version = "0.2", features = ["alloc"] }
 base64 = "0.23"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 # SQLite 单连接 + 独立线程
-tokio-rusqlite = "0.10"
+tokio-rusqlite = "0.11.0"
 # 解码 jpeg/png/webp/gif
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 # 有损 WebP 编码
