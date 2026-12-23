@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, toValue, watch, type MaybeRefOrGetter, type ShallowRef } from 'vue'
 import { until, useEventListener } from '@vueuse/core'
 
 import { pageTransition } from '../router'
@@ -22,7 +22,7 @@ function remember(key: string, top: number): void {
 }
 
 /**
- * 记住滚动位置并在回到页面时还原。
+ * 记住滚动位置并在回到页面或切回旧列表时还原。
  *
  * 记账键 = 页面键 + 列表查询键，换筛选即换一条记录。
  * 位置在滚动时记录：卸载时路由已切换，读到的已是下一页的参数。
@@ -48,12 +48,14 @@ export function useScrollRestore<T>(options: {
   }
 
   let live = true
+  /** 切换途中内容还在变，此时的滚动位置不可信，也不记账。 */
+  let switching = false
 
   useEventListener(
     scroller,
     'scroll',
     () => {
-      if (!live) return
+      if (!live || switching) return
       const key = keyOf()
       if (!key) return
       const top = scroller.value?.scrollTop ?? 0
@@ -63,13 +65,15 @@ export function useScrollRestore<T>(options: {
     { passive: true },
   )
 
-  async function restore(target: number): Promise<void> {
+  /** 还原指定列表的位置；期间换了列表就放弃。 */
+  async function restore(key: string, target: number): Promise<void> {
     // 等首屏数据到位再量高度。
     const settled = list ? () => !list.pending.value : ready
     if (settled) await until(settled).toBe(true)
     // 数据被回收时只剩首页，边补页边等高度够。
-    while (live) {
+    while (live && key === keyOf()) {
       await nextTick()
+      if (!live || key !== keyOf()) return
       const root = scroller.value
       if (!root) return
       if (!list || root.scrollHeight >= target + root.clientHeight) break
@@ -81,7 +85,19 @@ export function useScrollRestore<T>(options: {
       }
       await list.loadMore()
     }
-    if (live) scroller.value?.scrollTo({ top: target })
+    if (!live || key !== keyOf()) return
+    scroller.value?.scrollTo({ top: target })
+    switching = false
+  }
+
+  /** 切到某个列表：有记录就还原，没有就回顶部。 */
+  function switchTo(key: string | null): void {
+    const target = key ? (offsets.get(key) ?? 0) : 0
+    switching = target > 0
+    if (key && target > 0) return void restore(key, target)
+    void nextTick().then(() => {
+      if (live && key === keyOf()) scroller.value?.scrollTo({ top: 0 })
+    })
   }
 
   onMounted(() => {
@@ -92,8 +108,17 @@ export function useScrollRestore<T>(options: {
       offsets.delete(key)
       return
     }
-    const target = offsets.get(key) ?? 0
-    if (target > 0) void restore(target)
+    switchTo(key)
+  })
+
+  // 同一页面内换列表（分区、筛选）：先记下旧列表的位置，再还原新列表自己的位置。
+  watch(keyOf, (key, previous) => {
+    if (previous && !switching) {
+      const top = scroller.value?.scrollTop ?? 0
+      if (top > 0) remember(previous, top)
+      else offsets.delete(previous)
+    }
+    switchTo(key)
   })
 
   onBeforeUnmount(() => {

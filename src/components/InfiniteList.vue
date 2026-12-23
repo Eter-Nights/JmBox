@@ -39,14 +39,6 @@ watch(
 )
 
 useScrollRestore({ scroller, list: props.list })
-
-watch(
-  () => props.list.key.value,
-  async () => {
-    await nextTick()
-    scroller.value?.scrollTo({ top: 0 })
-  },
-)
 </script>
 
 <template>
